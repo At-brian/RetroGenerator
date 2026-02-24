@@ -1,0 +1,1472 @@
+import { useState, useCallback, useEffect, useRef } from "react";
+
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const FORMATS = [
+  { id: "start-stop-continue", name: "Start / Stop / Continue", desc: "3 colonnes classiques", ideal: "Sprint classique, équipe rodée",
+    zones: [
+      { name: "Start", emoji: "🚀", color: "#E8F5E9", question: "Que devrait-on commencer à faire ?" },
+      { name: "Stop", emoji: "🛑", color: "#FFEBEE", question: "Que devrait-on arrêter de faire ?" },
+      { name: "Continue", emoji: "✅", color: "#E3F2FD", question: "Que devrait-on continuer à faire ?" }
+    ]
+  },
+  { id: "mad-sad-glad", name: "Mad / Sad / Glad", desc: "Émotions comme filtre", ideal: "Température d'équipe, bien-être",
+    zones: [
+      { name: "Mad", emoji: "😡", color: "#FFEBEE", question: "Qu'est-ce qui vous a frustré ?" },
+      { name: "Sad", emoji: "😢", color: "#FFF3E0", question: "Qu'est-ce qui vous a attristé ?" },
+      { name: "Glad", emoji: "😊", color: "#E8F5E9", question: "Qu'est-ce qui vous a rendu heureux ?" }
+    ]
+  },
+  { id: "4l", name: "4L (Liked / Learned / Lacked / Longed for)", desc: "4 dimensions d'apprentissage", ideal: "Fin de PI, réflexion approfondie",
+    zones: [
+      { name: "Liked", emoji: "❤️", color: "#E8F5E9", question: "Qu'avez-vous aimé ?" },
+      { name: "Learned", emoji: "🧠", color: "#E3F2FD", question: "Qu'avez-vous appris ?" },
+      { name: "Lacked", emoji: "🕳️", color: "#FFEBEE", question: "Qu'est-ce qui a manqué ?" },
+      { name: "Longed for", emoji: "🌟", color: "#F3E5F5", question: "Qu'auriez-vous aimé avoir ?" }
+    ]
+  },
+  { id: "voilier", name: "Le Voilier", desc: "Métaphore maritime (Vent / Ancre / Rocher / Île)", ideal: "Rétro avec parties prenantes externes",
+    zones: [
+      { name: "Le Vent (ce qui nous pousse)", emoji: "💨", color: "#E8F5E9", question: "Qu'est-ce qui nous fait avancer ?" },
+      { name: "L'Ancre (ce qui nous freine)", emoji: "⚓", color: "#FFEBEE", question: "Qu'est-ce qui nous ralentit ?" },
+      { name: "Le Rocher (les risques)", emoji: "🪨", color: "#FFF3E0", question: "Quels dangers nous guettent ?" },
+      { name: "L'Île (notre destination)", emoji: "🏝️", color: "#E3F2FD", question: "Où voulons-nous aller ?" }
+    ]
+  },
+  { id: "phare", name: "Le Phare de la Collaboration", desc: "Phare / Ancre / Courants / Boussole", ideal: "Collaboration et alignement",
+    zones: [
+      { name: "Le Phare (ce qui nous guide)", emoji: "🌟", color: "#E8F5E9", question: "Quels process et pratiques fonctionnent bien ?" },
+      { name: "L'Ancre (ce qui nous freine)", emoji: "⚓", color: "#FFEBEE", question: "Quels process sont lourds, flous ou mal respectés ?" },
+      { name: "Les Courants (risques/tensions)", emoji: "🌊", color: "#FFF3E0", question: "Quels malentendus créent des frictions ?" },
+      { name: "La Boussole (direction)", emoji: "🧭", color: "#E3F2FD", question: "Quelles améliorations pour le prochain sprint ?" }
+    ]
+  },
+  { id: "etoile", name: "Étoile de Mer", desc: "Keep / More / Less / Stop / Start", ideal: "Ajustements fins",
+    zones: [
+      { name: "Keep", emoji: "✅", color: "#E8F5E9", question: "Que garde-t-on tel quel ?" },
+      { name: "More", emoji: "⬆️", color: "#E3F2FD", question: "Que devrait-on faire davantage ?" },
+      { name: "Less", emoji: "⬇️", color: "#FFF3E0", question: "Que devrait-on faire moins ?" },
+      { name: "Stop", emoji: "🛑", color: "#FFEBEE", question: "Que devrait-on arrêter ?" },
+      { name: "Start", emoji: "🚀", color: "#F3E5F5", question: "Que devrait-on commencer ?" }
+    ]
+  },
+  { id: "hot-air", name: "Hot Air Balloon", desc: "Feu / Sacs / Nuages / Soleil", ideal: "Vision et obstacles",
+    zones: [
+      { name: "Le Feu (ce qui nous fait monter)", emoji: "🔥", color: "#E8F5E9", question: "Qu'est-ce qui nous propulse ?" },
+      { name: "Les Sacs (ce qui nous leste)", emoji: "🎒", color: "#FFEBEE", question: "Qu'est-ce qui nous alourdit ?" },
+      { name: "Les Nuages (les obstacles)", emoji: "☁️", color: "#FFF3E0", question: "Quels obstacles nous attendent ?" },
+      { name: "Le Soleil (notre vision)", emoji: "☀️", color: "#FFFDE7", question: "Quel est notre idéal ?" }
+    ]
+  },
+  { id: "speed-car", name: "Speed Car", desc: "Moteur / Frein / Abysse / Pont", ideal: "Performance et risques",
+    zones: [
+      { name: "Le Moteur", emoji: "🏎️", color: "#E8F5E9", question: "Qu'est-ce qui accélère notre performance ?" },
+      { name: "Le Frein", emoji: "🛑", color: "#FFEBEE", question: "Qu'est-ce qui nous ralentit ?" },
+      { name: "L'Abysse", emoji: "🕳️", color: "#FFF3E0", question: "Quels risques majeurs nous guettent ?" },
+      { name: "Le Pont", emoji: "🌉", color: "#E3F2FD", question: "Quelles solutions pour avancer ?" }
+    ]
+  },
+  { id: "custom", name: "Format personnalisé", desc: "Créez vos propres zones", ideal: "Besoin spécifique",
+    zones: [
+      { name: "", emoji: "", color: "#E8F5E9", question: "" },
+      { name: "", emoji: "", color: "#FFEBEE", question: "" },
+      { name: "", emoji: "", color: "#E3F2FD", question: "" },
+      { name: "", emoji: "", color: "#FFF3E0", question: "" }
+    ]
+  }
+];
+
+const ICEBREAKERS = [
+  { id: "role-mystere", name: "Le Rôle Mystère 🎭", desc: "Chaque participant tire un rôle fictif aléatoire et décrit ce qu'il ferait", duration: 5,
+    mechanism: `Chaque participant reçoit aléatoirement un "rôle fictif" parmi une liste prédéfinie (ex: "L'Adhérent impatient", "Le PO perfectionniste", "Le Dev ninja silencieux", "Le SM médiateur zen", "Le PM visionnaire", "L'utilisateur perdu", "Le testeur incassable"). Un bouton "🎲 Tirer mon rôle" attribue aléatoirement un rôle avec une animation (carte qui se retourne). Sous le rôle, un champ texte où le participant écrit en une phrase ce qu'il ferait. Les réponses s'affichent en temps réel dans un mur de post-its colorés.`,
+    features: ["Bouton d'attribution aléatoire", "Animation carte", "Mur de post-its temps réel", "Timer visible"]
+  },
+  { id: "2-verites", name: "2 Vérités 1 Mensonge (pro) 🤥", desc: "3 affirmations sur le sprint, le groupe devine le mensonge", duration: 8,
+    mechanism: `Chaque participant écrit 3 affirmations sur son sprint (2 vraies, 1 fausse). Les affirmations s'affichent une par une. Les autres votent pour identifier le mensonge. Le résultat est révélé avec une animation.`,
+    features: ["Formulaire 3 champs", "Système de vote", "Révélation animée", "Timer visible"]
+  },
+  { id: "meteo", name: "La Météo du Sprint ☀️🌧️", desc: "Choisir une météo + une phrase pour décrire son vécu", duration: 3,
+    mechanism: `Chaque participant choisit une icône météo (☀️ Grand soleil, 🌤️ Éclaircies, ⛅ Nuageux, 🌧️ Pluie, ⛈️ Tempête, 🌈 Arc-en-ciel) et écrit une phrase pour expliquer son choix. Les réponses s'affichent sous forme de carte météo avec l'icône choisie.`,
+    features: ["Sélecteur d'icônes météo", "Champ texte", "Affichage en cartes", "Timer visible"]
+  },
+  { id: "mot-en-un", name: "Le Mot en Un 💬", desc: "Résumer son sprint en un seul mot, affiché en nuage de mots", duration: 2,
+    mechanism: `Chaque participant saisit un seul mot qui résume son sprint. Les mots s'affichent en temps réel dans un nuage de mots dynamique où la taille est proportionnelle à la fréquence.`,
+    features: ["Champ texte un mot", "Nuage de mots dynamique", "Timer visible"]
+  },
+  { id: "time-machine", name: "La Machine à Remonter le Temps ⏰", desc: "Revenir à un moment du sprint et expliquer pourquoi", duration: 5,
+    mechanism: `Une frise chronologique du sprint s'affiche. Chaque participant place un marqueur sur le moment où il aimerait revenir et explique pourquoi en une phrase. Les marqueurs se cumulent sur la frise.`,
+    features: ["Frise chronologique interactive", "Marqueurs positionnables", "Champ texte", "Timer visible"]
+  },
+  { id: "gif-sprint", name: "Le GIF qui résume mon sprint 🎬", desc: "Choisir un GIF parmi une sélection pour illustrer son sprint", duration: 5,
+    mechanism: `Une grille de 12 GIFs pré-sélectionnés (humoristiques et pros) est affichée. Chaque participant choisit celui qui résume le mieux son sprint et ajoute un commentaire. Les choix s'affichent dans une galerie.`,
+    features: ["Grille de GIFs", "Sélection + commentaire", "Galerie de résultats", "Timer visible"]
+  },
+  { id: "custom-ice", name: "Icebreaker personnalisé ✏️", desc: "Décrivez votre propre icebreaker", duration: 5,
+    mechanism: "",
+    features: []
+  }
+];
+
+const DIMENSIONS = [
+  { id: "collab", name: "Collaboration Dev ↔ Métier", emoji: "🤝" },
+  { id: "process", name: "Clarté des process", emoji: "📋" },
+  { id: "roles", name: "Compréhension des rôles", emoji: "🎯" },
+  { id: "comm", name: "Qualité de la communication", emoji: "💬" },
+  { id: "feedback", name: "Réactivité et boucles de feedback", emoji: "⚡" },
+  { id: "quality", name: "Qualité des livrables", emoji: "✅" },
+  { id: "engagements", name: "Respect des engagements sprint", emoji: "📊" },
+  { id: "ambiance", name: "Ambiance et bien-être", emoji: "😊" },
+  { id: "ceremonies", name: "Efficacité des cérémonies", emoji: "🔄" },
+  { id: "satisfaction", name: "Satisfaction adhérents / utilisateurs", emoji: "👥" }
+];
+
+const TAGS = ["Process", "Rôle", "Communication", "Outillage", "Organisation", "Technique", "Humain"];
+const PUBLICS = ["Équipe Dev seule", "Dev + Métier (PM/PO)", "Dev + Métier + Adhérents", "Transverse (multi-équipes)"];
+const TRIGGERS = [
+  "Fin de sprint / fin d'itération",
+  "Fin de PI / fin d'incrément",
+  "Incident ou problème récurrent",
+  "Feedback négatif du métier ou adhérents",
+  "Transformation en cours",
+  "Changement d'organisation / nouveau membre",
+  "Succès à célébrer",
+];
+const VISUALIZATIONS = ["Radar chart (araignée)", "Bar chart horizontal", "Jauge par dimension", "Heatmap"];
+const ACTION_COLS = [
+  { id: "action", label: "Action (texte libre)", default: true },
+  { id: "responsable", label: "Responsable", default: true },
+  { id: "categorie", label: "Catégorie", default: true },
+  { id: "priorite", label: "Priorité (🔴🟡🟢)", default: true },
+  { id: "echeance", label: "Échéance", default: true },
+  { id: "statut", label: "Statut (À faire / En cours / Fait)", default: true },
+  { id: "lien", label: "Lien avec le post-it source", default: false }
+];
+
+const STEPS = [
+  { id: "general", label: "Infos", icon: "📌" },
+  { id: "diagnostic", label: "Diagnostic", icon: "🔍" },
+  { id: "theme", label: "Thème", icon: "🎯" },
+  { id: "format", label: "Format", icon: "🗂️" },
+  { id: "icebreaker", label: "Icebreaker", icon: "🎭" },
+  { id: "evaluation", label: "Évaluation", icon: "⭐" },
+  { id: "postits", label: "Post-its", icon: "📝" },
+  { id: "actions", label: "Actions", icon: "🎯" },
+  { id: "cloture", label: "Clôture", icon: "🏁" },
+  { id: "design", label: "Design", icon: "🎨" },
+  { id: "prompt", label: "Prompt", icon: "🚀" }
+];
+
+// ─── STYLES ──────────────────────────────────────────────────────────────────
+const css = `
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700;1,9..40,400&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --accent: #E2001A;
+    --accent-light: #FFF0F1;
+    --accent-hover: #B80015;
+    --bg: #FAFAFA;
+    --surface: #FFFFFF;
+    --surface-alt: #F5F5F5;
+    --text: #1A1A1A;
+    --text-secondary: #666666;
+    --text-tertiary: #999999;
+    --border: #E5E5E5;
+    --border-hover: #CCCCCC;
+    --success: #2E7D32;
+    --success-bg: #E8F5E9;
+    --warning: #E65100;
+    --warning-bg: #FFF3E0;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-lg: 0 4px 20px rgba(0,0,0,0.08);
+    --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+
+  .app { min-height: 100vh; display: flex; flex-direction: column; }
+
+  /* ── Header ── */
+  .header {
+    background: var(--text);
+    color: white;
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+  .header h1 span { color: var(--accent); }
+  .header-badge {
+    background: var(--accent);
+    color: white;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+  }
+  .header-progress {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--text-tertiary);
+  }
+
+  /* ── Stepper ── */
+  .stepper-wrapper {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    overflow-x: auto;
+    position: sticky;
+    top: 62px;
+    z-index: 99;
+  }
+  .stepper {
+    display: flex;
+    gap: 0;
+    min-width: max-content;
+    padding: 0;
+  }
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 16px;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: var(--transition);
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+  }
+  .step-item:hover { color: var(--text-secondary); background: var(--surface-alt); }
+  .step-item.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 700;
+  }
+  .step-item.completed { color: var(--success); }
+  .step-icon { font-size: 16px; }
+  .step-check { font-size: 14px; }
+
+  /* ── Main ── */
+  .main {
+    flex: 1;
+    max-width: 860px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 32px 24px 120px;
+  }
+
+  /* ── Section ── */
+  .section {
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 32px;
+    margin-bottom: 24px;
+    animation: fadeIn 0.3s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .section-title {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    letter-spacing: -0.3px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-subtitle {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-bottom: 28px;
+    line-height: 1.5;
+  }
+
+  /* ── Form elements ── */
+  .field { margin-bottom: 22px; }
+  .field-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+  }
+  .field-hint {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    font-style: italic;
+    margin-bottom: 6px;
+  }
+  input[type="text"], input[type="number"], input[type="date"], textarea, select {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    background: var(--surface);
+    transition: var(--transition);
+    outline: none;
+  }
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-light);
+  }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* ── Checkbox grid ── */
+  .checkbox-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 8px;
+  }
+  .checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: var(--transition);
+    font-size: 14px;
+  }
+  .checkbox-item:hover { border-color: var(--border-hover); background: var(--surface-alt); }
+  .checkbox-item.selected {
+    border-color: var(--accent);
+    background: var(--accent-light);
+  }
+  .checkbox-item input { display: none; }
+  .check-box {
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: var(--transition);
+    font-size: 12px;
+    color: white;
+  }
+  .checkbox-item.selected .check-box {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* ── Card select ── */
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .card-option {
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    cursor: pointer;
+    transition: var(--transition);
+  }
+  .card-option:hover { border-color: var(--border-hover); transform: translateY(-1px); box-shadow: var(--shadow); }
+  .card-option.selected {
+    border-color: var(--accent);
+    background: var(--accent-light);
+  }
+  .card-option h4 { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+  .card-option p { font-size: 12px; color: var(--text-secondary); line-height: 1.4; }
+  .card-option .card-ideal {
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 600;
+    margin-top: 6px;
+  }
+
+  /* ── Zone editor ── */
+  .zone-editor { display: flex; flex-direction: column; gap: 12px; }
+  .zone-row {
+    display: grid;
+    grid-template-columns: 50px 1fr 50px 100px 1fr;
+    gap: 8px;
+    align-items: center;
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+  }
+  .zone-row input { font-size: 13px; padding: 8px 10px; }
+  .color-preview {
+    width: 32px; height: 32px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .color-input { width: 100px; }
+
+  /* ── Inline rows ── */
+  .row { display: flex; gap: 16px; align-items: flex-start; }
+  .row .field { flex: 1; }
+
+  /* ── Navigation ── */
+  .nav-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 100;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 22px;
+    border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+    border: none;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary {
+    background: var(--surface-alt);
+    color: var(--text);
+    border: 1.5px solid var(--border);
+  }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-success {
+    background: var(--success);
+    color: white;
+  }
+  .btn-success:hover { background: #1B5E20; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Prompt output ── */
+  .prompt-output {
+    background: #1E1E1E;
+    color: #D4D4D4;
+    border-radius: var(--radius);
+    padding: 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12.5px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 70vh;
+    overflow-y: auto;
+    position: relative;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .prompt-actions {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .copy-toast {
+    position: fixed;
+    top: 80px;
+    right: 24px;
+    background: var(--success);
+    color: white;
+    padding: 12px 20px;
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    font-size: 14px;
+    z-index: 200;
+    animation: slideIn 0.3s ease, fadeOut 0.3s ease 2s forwards;
+  }
+  @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } }
+  @keyframes fadeOut { to { opacity: 0; transform: translateY(-10px); } }
+
+  /* ── Checklist ── */
+  .checklist { display: flex; flex-direction: column; gap: 6px; margin-bottom: 24px; }
+  .checklist-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 14px;
+  }
+  .checklist-item.ok { background: var(--success-bg); color: var(--success); }
+  .checklist-item.missing { background: var(--warning-bg); color: var(--warning); }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    .header { padding: 16px; }
+    .main { padding: 16px 12px 120px; }
+    .section { padding: 20px; }
+    .row { flex-direction: column; gap: 0; }
+    .card-grid { grid-template-columns: 1fr; }
+    .zone-row { grid-template-columns: 1fr; }
+    .checkbox-grid { grid-template-columns: 1fr; }
+  }
+
+  .questions-list { display: flex; flex-direction: column; gap: 8px; }
+  .question-row { display: flex; gap: 8px; align-items: center; }
+  .question-row input { flex: 1; }
+  .question-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--text-tertiary);
+    width: 24px;
+    flex-shrink: 0;
+  }
+  .add-btn {
+    font-size: 13px;
+    color: var(--accent);
+    cursor: pointer;
+    border: none;
+    background: none;
+    font-weight: 600;
+    padding: 6px 0;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .add-btn:hover { text-decoration: underline; }
+
+  .custom-dims { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .custom-dim-row { display: flex; gap: 8px; align-items: center; }
+  .custom-dim-row input:first-child { width: 50px; flex-shrink: 0; }
+`;
+
+// ─── COMPONENTS ──────────────────────────────────────────────────────────────
+
+function Checkbox({ checked, onChange, label }) {
+  return (
+    <div className={`checkbox-item ${checked ? "selected" : ""}`} onClick={() => onChange(!checked)}>
+      <div className="check-box">{checked ? "✓" : ""}</div>
+      <span>{label}</span>
+    </div>
+  );
+}
+
+function CardOption({ selected, onClick, title, description, ideal }) {
+  return (
+    <div className={`card-option ${selected ? "selected" : ""}`} onClick={onClick}>
+      <h4>{title}</h4>
+      <p>{description}</p>
+      {ideal && <div className="card-ideal">→ {ideal}</div>}
+    </div>
+  );
+}
+
+// ─── MAIN APP ────────────────────────────────────────────────────────────────
+
+export default function RetroBuilder() {
+  const [step, setStep] = useState(0);
+  const [toast, setToast] = useState(null);
+  const promptRef = useRef(null);
+
+  // ── State ──
+  const [data, setData] = useState({
+    number: "",
+    title: "",
+    datePrep: new Date().toISOString().split("T")[0],
+    dateRetro: "",
+    facilitator: "Atman",
+    participants: "",
+    duration: "90",
+    public: "",
+    triggers: [],
+    objective: "",
+    expectedResult: [],
+    themePrimary: "",
+    themeSecondary: "",
+    questions: ["", "", "", "", ""],
+    format: null,
+    zones: [],
+    customFormatDesc: "",
+    icebreaker: null,
+    customIcebreakerMechanism: "",
+    customIcebreakerFeatures: "",
+    icebreakerDuration: 5,
+    enableEvaluation: true,
+    dimensions: ["collab", "process", "roles", "comm", "feedback"],
+    customDimensions: [],
+    visualization: "Radar chart (araignée)",
+    enableAuthor: true,
+    enableTags: true,
+    enableVotes: true,
+    enableAnonymous: false,
+    enableClustering: false,
+    selectedTags: ["Process", "Rôle", "Communication", "Outillage"],
+    actionColumns: ["action", "responsable", "categorie", "priorite", "echeance", "statut"],
+    enableInterRetro: true,
+    previousRetroNum: "",
+    enableRoti: true,
+    enableCopyMd: true,
+    enableExportMd: true,
+    enableExportPdf: false,
+    accentColor: "#E2001A",
+    textColor: "#333333",
+    bgColor: "#FFFFFF",
+    bgAlt: "#F5F5F5",
+    fontTitle: "DM Sans",
+    fontBody: "DM Sans",
+    minFontSize: "16",
+    sameDb: true,
+    prevRetroCount: "7",
+    realtime: true,
+    responsive: true,
+    stepper: true,
+  });
+
+  const upd = useCallback((key, val) => {
+    setData(d => ({ ...d, [key]: val }));
+  }, []);
+
+  const toggleArray = useCallback((key, val) => {
+    setData(d => {
+      const arr = d[key];
+      return { ...d, [key]: arr.includes(val) ? arr.filter(v => v !== val) : [...arr, val] };
+    });
+  }, []);
+
+  // When format changes, update zones
+  useEffect(() => {
+    if (data.format !== null) {
+      const f = FORMATS.find(f => f.id === data.format);
+      if (f) upd("zones", JSON.parse(JSON.stringify(f.zones)));
+    }
+  }, [data.format, upd]);
+
+  const updateZone = (idx, key, val) => {
+    const z = [...data.zones];
+    z[idx] = { ...z[idx], [key]: val };
+    upd("zones", z);
+  };
+
+  const addZone = () => {
+    upd("zones", [...data.zones, { name: "", emoji: "", color: "#F3E5F5", question: "" }]);
+  };
+
+  const removeZone = (idx) => {
+    upd("zones", data.zones.filter((_, i) => i !== idx));
+  };
+
+  // ── Completion check ──
+  const getCompletion = () => {
+    const checks = [
+      { label: "Numéro de la rétro", ok: !!data.number },
+      { label: "Titre de la rétro", ok: !!data.title },
+      { label: "Public cible", ok: !!data.public },
+      { label: "Objectif défini", ok: !!data.objective },
+      { label: "Format choisi", ok: !!data.format },
+      { label: "Zones définies (noms remplis)", ok: data.zones.length > 0 && data.zones.every(z => z.name) },
+      { label: "Icebreaker choisi", ok: !!data.icebreaker },
+      { label: "Dimensions d'évaluation (si activé)", ok: !data.enableEvaluation || data.dimensions.length >= 2 },
+      { label: "Tags de catégorie", ok: data.selectedTags.length > 0 },
+      { label: "Colonnes d'actions", ok: data.actionColumns.length >= 2 },
+    ];
+    return checks;
+  };
+
+  // ── Generate prompt ──
+  const generatePrompt = () => {
+    const fmt = FORMATS.find(f => f.id === data.format);
+    const ice = ICEBREAKERS.find(i => i.id === data.icebreaker);
+    const dims = data.dimensions.map(id => DIMENSIONS.find(d => d.id === id)).filter(Boolean);
+    const allDims = [...dims, ...data.customDimensions.filter(d => d.name)];
+    const selectedActionCols = ACTION_COLS.filter(c => data.actionColumns.includes(c.id));
+    const tags = data.selectedTags;
+    const fence = "```";
+
+    let iceMechanism = "";
+    if (ice) {
+      iceMechanism = data.icebreaker === "custom-ice"
+        ? data.customIcebreakerMechanism
+        : ice.mechanism;
+    }
+
+    let iceFeatures = "";
+    if (ice) {
+      const feats = data.icebreaker === "custom-ice"
+        ? data.customIcebreakerFeatures.split(",").map(s => s.trim()).filter(Boolean)
+        : ice.features;
+      iceFeatures = feats.map(f => "- " + f).join("\n");
+    }
+
+    const zonesText = data.zones.map((z, i) =>
+      `  ${i + 1}. **${z.emoji} ${z.name}** — fond (${z.color})\n     "${z.question}"`
+    ).join("\n\n");
+
+    const dimsText = allDims.map((d, i) =>
+      `  ${i + 1}. ${d.emoji} "${d.name}"`
+    ).join("\n");
+
+    const actionColsText = selectedActionCols.map(c =>
+      `  - ${c.label}`
+    ).join("\n");
+
+    const exportBtns = [];
+    if (data.enableCopyMd) exportBtns.push('- Bouton "📋 Copier en Markdown" (copie dans le presse-papier)');
+    if (data.enableExportMd) exportBtns.push('- Bouton "📥 Exporter en .md" (téléchargement fichier)');
+    if (data.enableExportPdf) exportBtns.push('- Bouton "📄 Export PDF"');
+
+    const mdDims = allDims.map(d => `| ${d.name} | X/5 |`).join("\n");
+    const mdZones = data.zones.map(z =>
+      `## ${z.emoji} ${z.name}\n1. [post-it le plus voté] (X votes)\n2. ...\n3. ...`
+    ).join("\n\n");
+
+    const prompt = `Créer une nouvelle page de rétrospective (Rétro #${data.number}) sur mon application existante, en utilisant la même base de données Supabase que les rétrospectives précédentes. Cette rétro s'intitule :
+
+**"Rétro #${data.number} — ${data.title}"**
+
+---
+
+## CONTEXTE & THÈME
+
+${data.objective}
+
+- Public attendu : ${data.public}
+- Durée cible : ${data.duration} minutes
+${data.themePrimary ? `- Thème principal : ${data.themePrimary}` : ""}
+${data.themeSecondary ? `- Thème secondaire : ${data.themeSecondary}` : ""}
+${data.questions.filter(Boolean).length > 0 ? `- Questions clés :\n${data.questions.filter(Boolean).map((q, i) => `  ${i + 1}. ${q}`).join("\n")}` : ""}
+
+---
+
+## STRUCTURE DE LA PAGE
+
+### SECTION 1 — Header & Introduction
+- Titre principal : "Rétrospective #${data.number}" avec sous-titre "${data.title}"
+- Date du jour auto-remplie
+- Champ éditable pour le nom du facilitateur (pré-rempli "${data.facilitator}")
+- Champ éditable pour la liste des participants (textarea)
+- Court texte d'introduction expliquant l'objectif (2-3 lignes, éditable)
+- Rappel des "règles du jeu" en flip cards :
+  - "Vegas Rule : ce qui se dit ici reste ici"
+  - "Pas de jugement, que du constructif"
+  - "On parle en JE, pas en TU"
+  - "Tout le monde participe"
+  - "Une seule conversation à la fois"
+
+### SECTION 2 — Icebreaker : "${ice ? ice.name : "À définir"}"
+${iceMechanism}
+${iceFeatures ? `Éléments interactifs :\n${iceFeatures}` : ""}
+- Timer visible de ${data.icebreakerDuration} minutes
+- Bouton "Terminer l'icebreaker" pour le facilitateur
+${data.enableEvaluation ? `
+### SECTION 3 — Évaluation du Sprint ⭐
+- Titre : "Comment s'est passé ce sprint ?"
+- Système de notation interactif avec ${allDims.length} dimensions, chacune notée de 1 à 5 :
+${dimsText}
+- Chaque dimension a un champ commentaire optionnel
+- Affichage en temps réel d'un ${data.visualization} qui se met à jour avec les moyennes
+- Affichage de la moyenne générale avec emoji dynamique :
+  - ≥ 4.5 → 🌟 "Excellent sprint !"
+  - ≥ 3.5 → 😊 "Bon sprint"
+  - ≥ 2.5 → 😐 "Sprint mitigé"
+  - < 2.5 → 😟 "Sprint difficile"
+` : ""}
+### SECTION ${data.enableEvaluation ? "4" : "3"} — ${fmt ? fmt.name : "Collecte"} ${data.zones[0]?.emoji || ""}
+Créer ${data.zones.length} zones visuellement distinctes :
+
+${zonesText}
+
+- Chaque zone permet d'ajouter des post-its (clic sur "+")
+- Chaque post-it a :
+  - Un champ texte (max 280 caractères)
+${data.enableAuthor ? "  - Un sélecteur de l'auteur (dropdown participants)" : ""}
+${data.enableTags ? `  - Un tag de catégorie : ${tags.map(t => `"${t}"`).join(", ")}` : ""}
+${data.enableVotes ? "  - Un compteur de votes (👍, max 1 vote par personne)" : ""}
+${data.enableAnonymous ? "  - Mode anonyme disponible (toggle)" : ""}
+- Les post-its sont triés par nombre de votes (les plus votés en haut)
+- Timer configurable (défaut : 15 minutes)
+- Bouton "Phase de discussion" qui verrouille l'ajout et met en surbrillance les 3 post-its les plus votés par zone
+
+### SECTION ${data.enableEvaluation ? "5" : "4"} — Plan d'actions 🎯
+- Titre : "Nos engagements pour le prochain sprint"
+- Tableau d'actions avec les colonnes :
+${actionColsText}
+- Bouton "+ Ajouter une action"
+- Données persistées en base pour le suivi
+${data.enableInterRetro && data.previousRetroNum ? `- Afficher les actions non terminées de la Rétro #${data.previousRetroNum} avec leur statut actuel` : ""}
+${data.enableRoti ? `
+### SECTION ${data.enableEvaluation ? "6" : "5"} — ROTI (Return On Time Invested) 📊
+- Titre : "Cette rétro valait-elle le temps investi ?"
+- 5 boutons visuels :
+  - 1 — 😡 "Perte de temps"
+  - 2 — 😕 "Peu utile"
+  - 3 — 😐 "Correct"
+  - 4 — 😊 "Utile"
+  - 5 — 🤩 "Excellent investissement"
+- Affichage en temps réel d'un bar chart avec la distribution
+- Affichage de la moyenne ROTI
+` : ""}
+### SECTION FINALE — Récapitulatif & Export 📄
+- Génération automatique d'un récapitulatif complet :
+  - Date, facilitateur, participants
+${data.enableEvaluation ? "  - Résultats de l'évaluation du sprint (notes moyennes + graphique)" : ""}
+  - Top 3 des post-its les plus votés par zone
+  - Liste complète des actions avec responsables et échéances
+${data.enableRoti ? "  - Score ROTI" : ""}
+${exportBtns.join("\n")}
+- Le récap markdown doit suivre ce format :
+
+${fence}markdown
+# Rétrospective #${data.number} — ${data.title}
+**Date :** [date]
+**Facilitateur :** [nom]
+**Participants :** [liste]
+${data.enableEvaluation ? `
+## 📊 Évaluation du Sprint
+| Dimension | Note moyenne |
+|-----------|-------------|
+${mdDims}
+**Moyenne générale : X/5**
+` : ""}
+${mdZones}
+
+## 🎯 Actions
+| Action | Responsable | Priorité | Échéance |
+|--------|------------|----------|----------|
+| ... | ... | ... | ... |
+${data.enableRoti ? `
+## 📊 ROTI
+**Score moyen : X/5**` : ""}
+${fence}
+
+---
+
+## DESIGN & ACCESSIBILITÉ
+
+- **Couleur d'accent** : ${data.accentColor}
+- **Couleur texte** : ${data.textColor}
+- **Fonds** : alterner entre ${data.bgColor} et ${data.bgAlt}
+- **Polices** : Titres en ${data.fontTitle} bold sans-serif, corps en ${data.fontBody} regular, taille minimum ${data.minFontSize}px
+- **Contraste** : ratio minimum 4.5:1 (WCAG AA). Pas de texte clair sur fond clair.
+- **Post-its** : texte sombre (#333) sur fonds pastels, jamais de texte blanc sur couleur vive.
+- **Responsive** : utilisable sur grand écran (projection) et tablette.
+- **Animations** : transitions fluides, animations légères (hover, ajout, vote). Pas d'animations lourdes.
+
+## TECHNIQUE
+
+${data.sameDb ? "- Même base de données Supabase que les rétros précédentes" : ""}
+${data.prevRetroCount ? `- Ajout dans la navigation existante avec les rétros #1 à #${data.prevRetroCount}` : ""}
+${data.realtime ? "- Persistance temps réel (chaque interaction sauvegardée immédiatement)" : ""}
+- State retrouvable au rechargement de page
+${data.stepper ? "- Indicateur de phase en haut de page (stepper/barre de progression)" : ""}`;
+
+    return prompt;
+  };
+
+  const copyPrompt = () => {
+    const p = generatePrompt();
+    // Fallback clipboard copy using textarea
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = p;
+      textarea.style.position = "fixed";
+      textarea.style.left = "-9999px";
+      textarea.style.top = "-9999px";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      setToast("✅ Prompt copié dans le presse-papier !");
+      setTimeout(() => setToast(null), 2500);
+    } catch (err) {
+      // If execCommand also fails, try modern API
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(p).then(() => {
+          setToast("✅ Prompt copié dans le presse-papier !");
+          setTimeout(() => setToast(null), 2500);
+        }).catch(() => {
+          setToast("⚠️ Copie échouée — utilisez le bouton Sélectionner ci-dessous");
+          setTimeout(() => setToast(null), 3000);
+        });
+      } else {
+        setToast("⚠️ Copie échouée — utilisez le bouton Sélectionner ci-dessous");
+        setTimeout(() => setToast(null), 3000);
+      }
+    }
+  };
+
+  const selectAllPrompt = () => {
+    const el = promptRef.current;
+    if (el) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      setToast("📝 Texte sélectionné — faites Ctrl+C / Cmd+C pour copier");
+      setTimeout(() => setToast(null), 3000);
+    }
+  };
+
+  const exportPrompt = () => {
+    const p = generatePrompt();
+    try {
+      const blob = new Blob([p], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "prompt-retro-" + (data.number || "X") + ".md";
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      // Cleanup after a short delay
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 100);
+      setToast("✅ Fichier téléchargé !");
+      setTimeout(() => setToast(null), 2500);
+    } catch (err) {
+      setToast("⚠️ Téléchargement échoué — copiez le prompt manuellement");
+      setTimeout(() => setToast(null), 3000);
+    }
+  };
+
+  // ── RENDER ──
+  const renderStep = () => {
+    switch (step) {
+      case 0: return renderGeneral();
+      case 1: return renderDiagnostic();
+      case 2: return renderTheme();
+      case 3: return renderFormat();
+      case 4: return renderIcebreaker();
+      case 5: return renderEvaluation();
+      case 6: return renderPostits();
+      case 7: return renderActions();
+      case 8: return renderCloture();
+      case 9: return renderDesign();
+      case 10: return renderPrompt();
+      default: return null;
+    }
+  };
+
+  const renderGeneral = () => (
+    <div className="section">
+      <div className="section-title">📌 Informations Générales</div>
+      <div className="section-subtitle">Les bases de votre rétrospective</div>
+      <div className="row">
+        <div className="field">
+          <label className="field-label">Numéro de la rétro</label>
+          <input type="number" value={data.number} onChange={e => upd("number", e.target.value)} placeholder="8" />
+        </div>
+        <div className="field">
+          <label className="field-label">Durée cible (min)</label>
+          <input type="number" value={data.duration} onChange={e => upd("duration", e.target.value)} placeholder="90" />
+        </div>
+      </div>
+      <div className="field">
+        <label className="field-label">Titre de la rétro</label>
+        <input type="text" value={data.title} onChange={e => upd("title", e.target.value)} placeholder="ex: Collaboration Métier & Adhérents — Process & Rôles" />
+      </div>
+      <div className="row">
+        <div className="field">
+          <label className="field-label">Date de la rétro</label>
+          <input type="date" value={data.dateRetro} onChange={e => upd("dateRetro", e.target.value)} />
+        </div>
+        <div className="field">
+          <label className="field-label">Facilitateur</label>
+          <input type="text" value={data.facilitator} onChange={e => upd("facilitator", e.target.value)} />
+        </div>
+      </div>
+      <div className="field">
+        <label className="field-label">Public attendu</label>
+        <div className="checkbox-grid">
+          {PUBLICS.map(p => (
+            <Checkbox key={p} checked={data.public === p} onChange={() => upd("public", p)} label={p} />
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <label className="field-label">Participants prévus</label>
+        <textarea value={data.participants} onChange={e => upd("participants", e.target.value)} placeholder="Listez les participants attendus..." rows={3} />
+      </div>
+    </div>
+  );
+
+  const renderDiagnostic = () => (
+    <div className="section">
+      <div className="section-title">🔍 Diagnostic</div>
+      <div className="section-subtitle">Pourquoi cette rétro ? Quel est le déclencheur ?</div>
+      <div className="field">
+        <label className="field-label">Déclencheurs</label>
+        <div className="checkbox-grid">
+          {TRIGGERS.map(t => (
+            <Checkbox key={t} checked={data.triggers.includes(t)} onChange={() => toggleArray("triggers", t)} label={t} />
+          ))}
+        </div>
+      </div>
+      <div className="field">
+        <label className="field-label">Objectif principal</label>
+        <div className="field-hint">Formulez en quelques lignes l'objectif de cette rétro et le contexte</div>
+        <textarea value={data.objective} onChange={e => upd("objective", e.target.value)} placeholder="ex: Cette rétrospective porte sur la qualité de la collaboration entre les équipes de développement, le métier (PM/PO) et les adhérents..." rows={5} />
+      </div>
+      <div className="field">
+        <label className="field-label">Résultat attendu</label>
+        <div className="checkbox-grid">
+          {[
+            "Plan d'actions priorisé avec responsables",
+            "Liste de process à clarifier",
+            "Alignement d'équipe sur un sujet de tension",
+            "Propositions d'amélioration au management",
+            "Matrice RACI clarifiée"
+          ].map(r => (
+            <Checkbox key={r} checked={data.expectedResult.includes(r)} onChange={() => toggleArray("expectedResult", r)} label={r} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderTheme = () => (
+    <div className="section">
+      <div className="section-title">🎯 Cadrage du Thème</div>
+      <div className="section-subtitle">Définir le périmètre de discussion</div>
+      <div className="field">
+        <label className="field-label">Thème principal</label>
+        <input type="text" value={data.themePrimary} onChange={e => upd("themePrimary", e.target.value)} placeholder="ex: Clarté des process et des rôles" />
+      </div>
+      <div className="field">
+        <label className="field-label">Thème secondaire (optionnel)</label>
+        <input type="text" value={data.themeSecondary} onChange={e => upd("themeSecondary", e.target.value)} placeholder="ex: Communication avec les adhérents" />
+      </div>
+      <div className="field">
+        <label className="field-label">Questions clés à explorer</label>
+        <div className="field-hint">3 à 5 questions que la rétro doit permettre de traiter</div>
+        <div className="questions-list">
+          {data.questions.map((q, i) => (
+            <div key={i} className="question-row">
+              <span className="question-num">{i + 1}.</span>
+              <input type="text" value={q} onChange={e => {
+                const qs = [...data.questions];
+                qs[i] = e.target.value;
+                upd("questions", qs);
+              }} placeholder={`Question ${i + 1}...`} />
+            </div>
+          ))}
+          {data.questions.length < 7 && (
+            <button className="add-btn" onClick={() => upd("questions", [...data.questions, ""])}>+ Ajouter une question</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderFormat = () => (
+    <div className="section">
+      <div className="section-title">🗂️ Format de Rétrospective</div>
+      <div className="section-subtitle">Choisir le cadre de collecte des retours</div>
+      <div className="field">
+        <label className="field-label">Format</label>
+        <div className="card-grid">
+          {FORMATS.map(f => (
+            <CardOption
+              key={f.id}
+              selected={data.format === f.id}
+              onClick={() => upd("format", f.id)}
+              title={f.name}
+              description={f.desc}
+              ideal={f.ideal}
+            />
+          ))}
+        </div>
+      </div>
+      {data.format === "custom" && (
+        <div className="field">
+          <label className="field-label">Description du format personnalisé</label>
+          <textarea value={data.customFormatDesc} onChange={e => upd("customFormatDesc", e.target.value)} placeholder="Décrivez votre format..." />
+        </div>
+      )}
+      {data.zones.length > 0 && (
+        <div className="field">
+          <label className="field-label">Zones de collecte</label>
+          <div className="field-hint">Personnalisez les noms, emojis, couleurs et questions de chaque zone</div>
+          <div className="zone-editor">
+            {data.zones.map((z, i) => (
+              <div key={i} className="zone-row">
+                <input type="text" value={z.emoji} onChange={e => updateZone(i, "emoji", e.target.value)} placeholder="🔥" style={{ textAlign: "center" }} />
+                <input type="text" value={z.name} onChange={e => updateZone(i, "name", e.target.value)} placeholder="Nom de la zone" />
+                <div className="color-preview" style={{ background: z.color }} onClick={() => {
+                  const input = document.createElement("input");
+                  input.type = "color";
+                  input.value = z.color;
+                  input.onchange = e => updateZone(i, "color", e.target.value);
+                  input.click();
+                }} />
+                <input type="text" className="color-input" value={z.color} onChange={e => updateZone(i, "color", e.target.value)} placeholder="#E8F5E9" />
+                <input type="text" value={z.question} onChange={e => updateZone(i, "question", e.target.value)} placeholder="Question guide..." />
+              </div>
+            ))}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="add-btn" onClick={addZone}>+ Ajouter une zone</button>
+              {data.zones.length > 2 && (
+                <button className="add-btn" style={{ color: "#999" }} onClick={() => removeZone(data.zones.length - 1)}>- Supprimer la dernière</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderIcebreaker = () => (
+    <div className="section">
+      <div className="section-title">🎭 Icebreaker</div>
+      <div className="section-subtitle">Briser la glace pour démarrer la rétro</div>
+      <div className="field">
+        <label className="field-label">Choisir l'icebreaker</label>
+        <div className="card-grid">
+          {ICEBREAKERS.map(ib => (
+            <CardOption
+              key={ib.id}
+              selected={data.icebreaker === ib.id}
+              onClick={() => {
+                upd("icebreaker", ib.id);
+                upd("icebreakerDuration", ib.duration);
+              }}
+              title={ib.name}
+              description={ib.desc}
+              ideal={`~${ib.duration} min`}
+            />
+          ))}
+        </div>
+      </div>
+      {data.icebreaker === "custom-ice" && (
+        <>
+          <div className="field">
+            <label className="field-label">Mécanisme de l'icebreaker</label>
+            <textarea value={data.customIcebreakerMechanism} onChange={e => upd("customIcebreakerMechanism", e.target.value)} placeholder="Décrivez le déroulement..." rows={4} />
+          </div>
+          <div className="field">
+            <label className="field-label">Éléments interactifs (séparés par des virgules)</label>
+            <input type="text" value={data.customIcebreakerFeatures} onChange={e => upd("customIcebreakerFeatures", e.target.value)} placeholder="Timer, bouton aléatoire, nuage de mots..." />
+          </div>
+        </>
+      )}
+      <div className="field" style={{ maxWidth: 200 }}>
+        <label className="field-label">Durée (min)</label>
+        <input type="number" value={data.icebreakerDuration} onChange={e => upd("icebreakerDuration", parseInt(e.target.value) || 5)} />
+      </div>
+    </div>
+  );
+
+  const renderEvaluation = () => (
+    <div className="section">
+      <div className="section-title">⭐ Évaluation du Sprint</div>
+      <div className="section-subtitle">Notation quantitative du sprint</div>
+      <div className="field">
+        <Checkbox checked={data.enableEvaluation} onChange={v => upd("enableEvaluation", v)} label="Inclure une phase d'évaluation notée du sprint" />
+      </div>
+      {data.enableEvaluation && (
+        <>
+          <div className="field">
+            <label className="field-label">Dimensions à évaluer (3 à 6 recommandées)</label>
+            <div className="checkbox-grid">
+              {DIMENSIONS.map(d => (
+                <Checkbox key={d.id} checked={data.dimensions.includes(d.id)} onChange={() => toggleArray("dimensions", d.id)} label={`${d.emoji} ${d.name}`} />
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <label className="field-label">Dimensions personnalisées</label>
+            <div className="custom-dims">
+              {data.customDimensions.map((d, i) => (
+                <div key={i} className="custom-dim-row">
+                  <input type="text" value={d.emoji} onChange={e => {
+                    const dims = [...data.customDimensions];
+                    dims[i] = { ...dims[i], emoji: e.target.value };
+                    upd("customDimensions", dims);
+                  }} placeholder="📌" />
+                  <input type="text" value={d.name} onChange={e => {
+                    const dims = [...data.customDimensions];
+                    dims[i] = { ...dims[i], name: e.target.value };
+                    upd("customDimensions", dims);
+                  }} placeholder="Nom de la dimension" style={{ flex: 1 }} />
+                </div>
+              ))}
+              <button className="add-btn" onClick={() => upd("customDimensions", [...data.customDimensions, { emoji: "", name: "" }])}>
+                + Ajouter une dimension personnalisée
+              </button>
+            </div>
+          </div>
+          <div className="field">
+            <label className="field-label">Type de visualisation</label>
+            <div className="checkbox-grid">
+              {VISUALIZATIONS.map(v => (
+                <Checkbox key={v} checked={data.visualization === v} onChange={() => upd("visualization", v)} label={v} />
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
+  const renderPostits = () => (
+    <div className="section">
+      <div className="section-title">📝 Post-its & Interactions</div>
+      <div className="section-subtitle">Configurer le comportement des post-its</div>
+      <div className="field">
+        <label className="field-label">Fonctionnalités des post-its</label>
+        <div className="checkbox-grid">
+          <Checkbox checked={data.enableAuthor} onChange={v => upd("enableAuthor", v)} label="Sélecteur d'auteur" />
+          <Checkbox checked={data.enableTags} onChange={v => upd("enableTags", v)} label="Tags de catégorie" />
+          <Checkbox checked={data.enableVotes} onChange={v => upd("enableVotes", v)} label="Système de vote (👍)" />
+          <Checkbox checked={data.enableAnonymous} onChange={v => upd("enableAnonymous", v)} label="Mode anonyme disponible" />
+          <Checkbox checked={data.enableClustering} onChange={v => upd("enableClustering", v)} label="Regroupement par le facilitateur" />
+        </div>
+      </div>
+      {data.enableTags && (
+        <div className="field">
+          <label className="field-label">Tags disponibles</label>
+          <div className="checkbox-grid">
+            {TAGS.map(t => (
+              <Checkbox key={t} checked={data.selectedTags.includes(t)} onChange={() => toggleArray("selectedTags", t)} label={t} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  const renderActions = () => (
+    <div className="section">
+      <div className="section-title">🎯 Plan d'Actions</div>
+      <div className="section-subtitle">Structure du tableau d'actions et suivi</div>
+      <div className="field">
+        <label className="field-label">Colonnes du tableau</label>
+        <div className="checkbox-grid">
+          {ACTION_COLS.map(c => (
+            <Checkbox key={c.id} checked={data.actionColumns.includes(c.id)} onChange={() => toggleArray("actionColumns", c.id)} label={c.label} />
+          ))}
+        </div>
+      </div>
+      <div className="field" style={{ marginTop: 16 }}>
+        <label className="field-label">Suivi inter-rétro</label>
+        <Checkbox checked={data.enableInterRetro} onChange={v => upd("enableInterRetro", v)} label="Afficher les actions non terminées de la rétro précédente" />
+        {data.enableInterRetro && (
+          <div style={{ marginTop: 8, maxWidth: 200 }}>
+            <input type="text" value={data.previousRetroNum} onChange={e => upd("previousRetroNum", e.target.value)} placeholder="N° rétro précédente (ex: 7)" />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderCloture = () => (
+    <div className="section">
+      <div className="section-title">🏁 Clôture & Export</div>
+      <div className="section-subtitle">ROTI et options d'export</div>
+      <div className="field">
+        <label className="field-label">ROTI</label>
+        <Checkbox checked={data.enableRoti} onChange={v => upd("enableRoti", v)} label="Inclure un ROTI (Return On Time Invested)" />
+      </div>
+      <div className="field">
+        <label className="field-label">Options d'export</label>
+        <div className="checkbox-grid">
+          <Checkbox checked={data.enableCopyMd} onChange={v => upd("enableCopyMd", v)} label="📋 Copier en Markdown" />
+          <Checkbox checked={data.enableExportMd} onChange={v => upd("enableExportMd", v)} label="📥 Exporter en .md" />
+          <Checkbox checked={data.enableExportPdf} onChange={v => upd("enableExportPdf", v)} label="📄 Export PDF" />
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderDesign = () => (
+    <div className="section">
+      <div className="section-title">🎨 Design & Technique</div>
+      <div className="section-subtitle">Charte graphique et contraintes techniques</div>
+      <div className="field">
+        <label className="field-label">Couleurs</label>
+        <div className="row">
+          <div className="field">
+            <div className="field-hint">Accent</div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <div className="color-preview" style={{ background: data.accentColor }} />
+              <input type="text" value={data.accentColor} onChange={e => upd("accentColor", e.target.value)} />
+            </div>
+          </div>
+          <div className="field">
+            <div className="field-hint">Texte</div>
+            <input type="text" value={data.textColor} onChange={e => upd("textColor", e.target.value)} />
+          </div>
+          <div className="field">
+            <div className="field-hint">Fond</div>
+            <input type="text" value={data.bgColor} onChange={e => upd("bgColor", e.target.value)} />
+          </div>
+          <div className="field">
+            <div className="field-hint">Fond alterné</div>
+            <input type="text" value={data.bgAlt} onChange={e => upd("bgAlt", e.target.value)} />
+          </div>
+        </div>
+      </div>
+      <div className="row">
+        <div className="field">
+          <label className="field-label">Police titres</label>
+          <input type="text" value={data.fontTitle} onChange={e => upd("fontTitle", e.target.value)} />
+        </div>
+        <div className="field">
+          <label className="field-label">Police corps</label>
+          <input type="text" value={data.fontBody} onChange={e => upd("fontBody", e.target.value)} />
+        </div>
+        <div className="field">
+          <label className="field-label">Taille min (px)</label>
+          <input type="text" value={data.minFontSize} onChange={e => upd("minFontSize", e.target.value)} />
+        </div>
+      </div>
+      <div className="field">
+        <label className="field-label">Contraintes techniques</label>
+        <div className="checkbox-grid">
+          <Checkbox checked={data.sameDb} onChange={v => upd("sameDb", v)} label="Même BDD Supabase" />
+          <Checkbox checked={data.realtime} onChange={v => upd("realtime", v)} label="Persistance temps réel" />
+          <Checkbox checked={data.responsive} onChange={v => upd("responsive", v)} label="Responsive (écran + tablette)" />
+          <Checkbox checked={data.stepper} onChange={v => upd("stepper", v)} label="Indicateur de phase (stepper)" />
+        </div>
+      </div>
+      <div className="field" style={{ maxWidth: 300 }}>
+        <label className="field-label">Nombre de rétros déjà existantes</label>
+        <input type="text" value={data.prevRetroCount} onChange={e => upd("prevRetroCount", e.target.value)} placeholder="7" />
+      </div>
+    </div>
+  );
+
+  const renderPrompt = () => {
+    const checks = getCompletion();
+    const allOk = checks.every(c => c.ok);
+    const prompt = generatePrompt();
+
+    return (
+      <div className="section">
+        <div className="section-title">🚀 Prompt Lovable</div>
+        <div className="section-subtitle">Vérifiez la complétude puis copiez votre prompt</div>
+
+        <div className="field">
+          <label className="field-label">Checklist de complétude</label>
+          <div className="checklist">
+            {checks.map((c, i) => (
+              <div key={i} className={`checklist-item ${c.ok ? "ok" : "missing"}`}>
+                <span>{c.ok ? "✅" : "⚠️"}</span>
+                <span>{c.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="prompt-actions">
+          <button className="btn btn-primary" onClick={copyPrompt}>📋 Copier le prompt</button>
+          <button className="btn btn-secondary" onClick={selectAllPrompt}>🔤 Sélectionner tout</button>
+          <button className="btn btn-success" onClick={exportPrompt}>📥 Exporter en .md</button>
+        </div>
+
+        <div className="prompt-output" ref={promptRef}>{prompt}</div>
+      </div>
+    );
+  };
+
+  const completedSteps = () => {
+    const s = new Set();
+    if (data.number && data.title && data.public) s.add(0);
+    if (data.objective) s.add(1);
+    if (data.themePrimary || data.questions.some(Boolean)) s.add(2);
+    if (data.format) s.add(3);
+    if (data.icebreaker) s.add(4);
+    if (!data.enableEvaluation || data.dimensions.length >= 2) s.add(5);
+    if (data.selectedTags.length > 0) s.add(6);
+    if (data.actionColumns.length >= 2) s.add(7);
+    s.add(8);
+    s.add(9);
+    return s;
+  };
+
+  const completed = completedSteps();
+  const pct = Math.round((completed.size / (STEPS.length - 1)) * 100);
+
+  return (
+    <>
+      <style>{css}</style>
+      <div className="app">
+        <div className="header">
+          <div className="header-left">
+            <h1>Retro <span>Builder</span></h1>
+            <span className="header-badge">LOVABLE PROMPT GENERATOR</span>
+          </div>
+          <span className="header-progress">{pct}% complet</span>
+        </div>
+
+        <div className="stepper-wrapper">
+          <div className="stepper">
+            {STEPS.map((s, i) => (
+              <div
+                key={s.id}
+                className={`step-item ${step === i ? "active" : ""} ${completed.has(i) && step !== i ? "completed" : ""}`}
+                onClick={() => setStep(i)}
+              >
+                <span className="step-icon">{s.icon}</span>
+                <span>{s.label}</span>
+                {completed.has(i) && step !== i && <span className="step-check">✓</span>}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="main">
+          {renderStep()}
+        </div>
+
+        <div className="nav-bar">
+          <button className="btn btn-secondary" disabled={step === 0} onClick={() => setStep(s => s - 1)}>
+            ← Précédent
+          </button>
+          <span style={{ fontFamily: "'Space Mono', monospace", fontSize: 13, color: "var(--text-tertiary)" }}>
+            {step + 1} / {STEPS.length}
+          </span>
+          {step < STEPS.length - 1 ? (
+            <button className="btn btn-primary" onClick={() => setStep(s => s + 1)}>
+              Suivant →
+            </button>
+          ) : (
+            <button className="btn btn-success" onClick={copyPrompt}>
+              📋 Copier le prompt
+            </button>
+          )}
+        </div>
+
+        {toast && <div className="copy-toast">{toast}</div>}
+      </div>
+    </>
+  );
+}
