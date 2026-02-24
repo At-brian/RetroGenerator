@@ -1,8 +1,23 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retro Builder — Générateur de Prompts Lovable</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔄</text></svg>">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel" data-type="module">
+    const { useState, useCallback, useEffect, useRef } = React;
+
 
 // ─── DATA ────────────────────────────────────────────────────────────────────
 const FORMATS = [
-  { id: "start-stop-continue", name: "Start / Stop / Continue", desc: "3 colonnes classiques", idéal: "Sprint classique, équipe rodée",
+  { id: "start-stop-continue", name: "Start / Stop / Continue", desc: "3 colonnes classiques", ideal: "Sprint classique, équipe rodée",
     zones: [
       { name: "Start", emoji: "🚀", color: "#E8F5E9", question: "Que devrait-on commencer à faire ?" },
       { name: "Stop", emoji: "🛑", color: "#FFEBEE", question: "Que devrait-on arrêter de faire ?" },
@@ -587,7 +602,7 @@ function CardOption({ selected, onClick, title, description, ideal }) {
 
 // ─── MAIN APP ────────────────────────────────────────────────────────────────
 
-export default function RetroBuilder() {
+function RetroBuilder() {
   const [step, setStep] = useState(0);
   const [toast, setToast] = useState(null);
   const promptRef = useRef(null);
@@ -1470,3 +1485,10 @@ ${data.stepper ? "- Indicateur de phase en haut de page (stepper/barre de progre
     </>
   );
 }
+
+    // ─── RENDER ──────────────────────────────────────────────────────────────────
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<RetroBuilder />);
+  </script>
+</body>
+</html>
